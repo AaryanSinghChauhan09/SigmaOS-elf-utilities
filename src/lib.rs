@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-elf-utilities: elf utilities component model.
 //!
 //! Real implementation: utilitiess, events, validation, deterministic storage.
