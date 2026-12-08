@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-elf-utilities — ELF header/section/program-header parser.
 //!
 //! Reads ELF64/ELF32 headers directly (no external tools), lists
