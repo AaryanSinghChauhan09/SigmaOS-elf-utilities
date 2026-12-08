@@ -1,164 +1,125 @@
-//! SigmaOS-elf-utilities — CLI over the persistent utilities store.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-elf — ELF inspector CLI.
 //!
-//! Commands:
-//!   utilities add <id> <name> [kind] [detail]
-//!   utilities list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_ELF_UTILITIES_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/elf-utilities.db`.
+//! Usage:
+//!   sigmaos-elf header <file>
+//!   sigmaos-elf sections <file>
+//!   sigmaos-elf phdrs <file>
+//!   sigmaos-elf info <file>         # all of the above
 
-use std::path::PathBuf;
+use elf_utilities as lib;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use elf_utilities::{ElfUtilities, Event, Utilities};
-
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-elf-utilities: {msg}");
-    ExitCode::FAILURE
-}
-
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-elf-utilities [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 utilities add <id> <name> [kind] [detail]\n\
-         \x20 utilities list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
-    std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_ELF_UTILITIES_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/elf-utilities.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/elf-utilities.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("elf-utilities.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+fn load(path: &str) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() < 3 {
+        eprintln!("usage: sigmaos-elf <header|sections|phdrs|info> <file>");
+        return ExitCode::from(2);
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match ElfUtilities::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "utilities" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_utilities(Utilities {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for it in store.utilitiess() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("utilitiess: {}", store.utilities_count());
-            println!("events: {}", store.event_count());
+    let data = match load(&args[2]) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
         }
-        _ => usage(),
-    }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
+    };
+    let h = match lib::parse_header(&data) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match args[1].as_str() {
+        "header" => {
+            println!("class: {:?} endian: {:?}", h.class, h.endian);
+            println!(
+                "type: {} machine: {} ({})",
+                lib::type_name(h.etype),
+                h.machine,
+                lib::machine_name(h.machine)
+            );
+            println!(
+                "entry: {:#x} phoff={} shoff={} flags={:#x}",
+                h.entry, h.phoff, h.shoff, h.flags
+            );
+            println!(
+                "phnum={} shnum={} shstrndx={}",
+                h.phnum, h.shnum, h.shstrndx
+            );
+            ExitCode::SUCCESS
+        }
+        "sections" => match lib::parse_sections(&data, &h) {
+            Ok(v) => {
+                for s in &v {
+                    println!(
+                        "{:<20} {:<12} addr={:#x} off={} size={}",
+                        s.name,
+                        lib::sh_type_name(s.sh_type),
+                        s.addr,
+                        s.offset,
+                        s.size
+                    );
+                }
+                println!("{} section(s)", v.len());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        },
+        "phdrs" => match lib::parse_phdrs(&data, &h) {
+            Ok(v) => {
+                for p in &v {
+                    println!(
+                        "{:<16} flags={:#x} off={} vaddr={:#x} filesz={} memsz={}",
+                        lib::ph_type_name(p.p_type),
+                        p.flags,
+                        p.offset,
+                        p.vaddr,
+                        p.filesz,
+                        p.memsz
+                    );
+                }
+                println!("{} program header(s)", v.len());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        },
+        "info" => {
+            println!("=== header ===");
+            println!(
+                "type: {} machine: {} ({}) class: {:?}",
+                lib::type_name(h.etype),
+                h.machine,
+                lib::machine_name(h.machine),
+                h.class
+            );
+            if let Ok(v) = lib::parse_phdrs(&data, &h) {
+                println!("{} program header(s)", v.len());
+                for p in v.iter().filter(|p| p.p_type == 1) {
+                    println!(
+                        "  LOAD off={} vaddr={:#x} filesz={} memsz={}",
+                        p.offset, p.vaddr, p.filesz, p.memsz
+                    );
+                }
+            }
+            if let Ok(v) = lib::parse_sections(&data, &h) {
+                println!("{} section(s)", v.len());
+            }
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("usage: sigmaos-elf <header|sections|phdrs|info> <file>");
+            ExitCode::from(2)
         }
     }
-    ExitCode::SUCCESS
 }
