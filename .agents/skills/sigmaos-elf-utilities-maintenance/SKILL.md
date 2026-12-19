@@ -1,6 +1,6 @@
 ---
 name: sigmaos-elf-utilities-maintenance
-description: Maintain SigmaOS-elf-utilities (system): ELF Utilities
+description: "Maintain SigmaOS-elf-utilities (system): ELF Utilities"
 ---
 
 # SigmaOS-elf-utilities Maintenance & Parity Skill
