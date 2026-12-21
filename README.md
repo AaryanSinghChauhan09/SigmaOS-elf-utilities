@@ -1,6 +1,6 @@
 # SigmaOS-elf-utilities
 
-- **Description:** ELF Utilities
+- **Description:** SigmaOS-elf-utilities — Development component for SigmaOS.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~546 non-empty LOC
 - **Tests:** `tests/` present
