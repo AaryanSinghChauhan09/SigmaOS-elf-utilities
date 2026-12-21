@@ -7,7 +7,7 @@ description = "ELF header/section/program-header parser"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-elf-utilities"]
 depends_on = []
 
 [maturity]
