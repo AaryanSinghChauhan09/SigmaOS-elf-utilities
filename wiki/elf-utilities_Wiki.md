@@ -4,7 +4,7 @@ ELF Utilities
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-elf-utilities`
 - **Maturity:** Implemented
 - **Language:** rust
 
