@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** ELF Utilities
+- **Description:** ELF header/section/program-header parser
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-elf-utilities` · Version `0.1.0` · Kind `development` · Category `Development`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

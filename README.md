@@ -1,6 +1,6 @@
 # SigmaOS-elf-utilities
 
-- **Description:** SigmaOS-elf-utilities — Development component for SigmaOS.
+- **Description:** ELF header/section/program-header parser
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~546 non-empty LOC
 - **Tests:** `tests/` present
