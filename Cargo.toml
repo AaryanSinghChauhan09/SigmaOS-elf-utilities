@@ -3,7 +3,7 @@ name = "SigmaOS-elf-utilities"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS elf-utilities component - development"
+description = "ELF header/section/program-header parser"
 
 [lib]
 name = "elf_utilities"
